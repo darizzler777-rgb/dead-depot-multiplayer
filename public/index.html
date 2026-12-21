@@ -886,19 +886,65 @@ bx(rifle,.04,.19,.075,0,-.14,-.05,mP,.12);bx(rifle,.042,.012,.08,0,-.235,-.07,mT
  bx(rifle,.034,.01,.05,0,.0705,.15,mP);[-1,1].forEach(q=>bx(rifle,.007,.026,.01,q*.011,.0885,.15,mD));bx(rifle,.03,.006,.01,0,.0775,.15,mD);cx(.005,.032,0,.0725,.126,mS);
  cx(.009,.03,.0525,.02,-.05,mD);cx(.0125,.008,.0685,.02,-.05,mS)}
 
-// Pistol: grey slide, black frame, light + green laser module (first child must stay the slide: it animates on every shot)
-const pSl=bx(pistol,.034,.04,.19,0,.04,-.095,mSl);
-[.07,.058,.046].forEach(z=>{const q=new T.Mesh(rbox(.037,.026,.004),mP);q.position.set(0,-.002,z);pSl.add(q)});
-[-.04,-.056,-.072].forEach(z=>{const q=new T.Mesh(rbox(.037,.026,.004),mP);q.position.set(0,-.002,z);q.rotation.x=.55;pSl.add(q)});
-bx(pistol,.03,.032,.18,0,.004,-.09,mP);bx(pistol,.03,.1,.05,0,-.06,-.012,mP,-.12);bx(pistol,.032,.012,.054,0,-.113,-.004,mD,-.12);bx(pistol,.008,.026,.05,0,-.02,-.075,mP);
-bx(pistol,.036,.046,.075,0,-.02,-.145,mP);cy(pistol,.0165,.014,0,-.012,-.178,mD);cy(pistol,.0125,.006,0,-.012,-.183,mLens);cy(pistol,.007,.012,0,-.038,-.182,mD);cy(pistol,.0035,.005,0,-.038,-.186,mLaser);bx(pistol,.004,.012,.02,-.019,-.008,-.12,mS);
-cy(pistol,.0075,.03,0,.04,-.2,mS);pSl.material=new T.MeshPhongMaterial({color:0x1b1e22,shininess:60,specular:0x444444});
-{const mPk=new T.MeshPhongMaterial({color:0xd14bb8,shininess:40,emissive:0x40103a}),mWh=new T.MeshBasicMaterial({color:0xffffff});
- // rear sight: black blade with a wide U-notch, magenta faces; front post with white dot (all children of the slide so they recoil with it)
- [-1,1].forEach(q=>{bx(pSl,.0085,.011,.009,q*.0097,.0255,.083,mP);bx(pSl,.0075,.0085,.0015,q*.0097,.0262,.0875,mPk)});bx(pSl,.0285,.004,.009,0,.0195,.083,mP);
- bx(pSl,.0075,.009,.008,0,.0245,-.085,mP);cy(pSl,.0028,.002,0,.0245,-.0808,mWh);
- // rear plate: cocking grooves + firing pin
- [-.007,-.0015,.004].forEach(y=>bx(pSl,.027,.0022,.002,0,y,.0962,mD));cy(pSl,.0032,.002,0,-.014,.0962,mD)}
+// Pistol: 9 mm striker-fired model (Glock 17 proportions) with weapon light + green laser. pistol.children[0] stays the slide group: it animates on every shot and reload.
+{const P=o=>new T.MeshPhongMaterial(o);
+const cT=(n,fn,rep)=>{const c=document.createElement('canvas');c.width=c.height=n;fn(c.getContext('2d'),n);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t};
+const grain=cT(128,(x,n)=>{const d=x.createImageData(n,n);for(let i=0;i<n*n;i++){const v=110+Math.random()*70;d.data.set([v,v,v,255],i*4)}x.putImageData(d,0,0)},.3);
+const stip=cT(64,(x,n)=>{x.fillStyle='#303030';x.fillRect(0,0,n,n);[[16,16],[48,16],[0,48],[32,48],[64,48]].forEach(([a,b])=>{const g=x.createRadialGradient(a,b,0,a,b,11);g.addColorStop(0,'#fff');g.addColorStop(1,'#303030');x.fillStyle=g;x.beginPath();x.arc(a,b,11,0,7);x.fill()})},.26);
+const kSlide=P({color:0x2c3136,specular:0x70767c,shininess:75,bumpMap:grain,bumpScale:.6}),kFrame=P({color:0x16181b,specular:0x1c1c1c,shininess:14,bumpMap:grain,bumpScale:.4}),
+kStip=P({color:0x16181b,specular:0x1c1c1c,shininess:10,bumpMap:stip,bumpScale:2.2,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),
+kSteel=P({color:0xa4abb2,specular:0xffffff,shininess:110}),kDark=P({color:0x3a3f45,specular:0x888888,shininess:80}),kBlack=P({color:0x050607,specular:0x222222,shininess:20}),
+kDot=P({color:0xf4f4ee,emissive:0x777770,shininess:10}),kLight=P({color:0x23282d,specular:0x666666,shininess:50,bumpMap:grain,bumpScale:.5}),
+kLens=P({color:0xfff4d0,emissive:0xffe9a8,shininess:120}),kLaser=new T.MeshBasicMaterial({color:0x39ff6a});
+const ext=(shape,W,bev,mat)=>{const d=Math.max(.02,W-2*bev),g=new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:bev>0,bevelSize:bev,bevelThickness:bev,bevelOffset:-bev,bevelSegments:4,curveSegments:20});g.translate(0,0,-d/2);return new T.Mesh(g,mat)};
+const rr=(w,h,r)=>{const s=new T.Shape(),x=-w/2,y=-h/2;r=Math.min(r,w/2-.01,h/2-.01);s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s};
+const rb=(w,h,d,r,mat)=>ext(rr(w,h,r),d,Math.max(.05,Math.min(r,d/2-.02,w/2-.05,h/2-.05,1.4)),mat);
+const cX=(r,l,mat,s=40)=>{const g=new T.CylinderGeometry(r,r,l,s);g.rotateZ(Math.PI/2);return new T.Mesh(g,mat)},cZ=(r,l,mat,s=32)=>{const g=new T.CylinderGeometry(r,r,l,s);g.rotateX(Math.PI/2);return new T.Mesh(g,mat)};
+const poly=p=>{const s=new T.Shape();s.moveTo(p[0][0],p[0][1]);p.slice(1).forEach(q=>s.lineTo(q[0],q[1]));s.closePath();return s};
+const put=(m,x,y,z,g)=>{m.position.set(x,y,z);g.add(m);return m};
+// model units are mm (+x muzzle, +y up); two scaled groups turn that into game metres with the muzzle on -z
+const S=new T.Group(),SI=new T.Group(),F=new T.Group();
+SI.scale.setScalar(.001);SI.rotation.y=Math.PI/2;SI.position.set(0,-.0745,.095);S.add(SI);S.position.set(0,0,-.095);
+F.scale.setScalar(.001);F.rotation.y=Math.PI/2;F.position.set(0,-.0745,0);
+pistol.add(S,F);
+const sl=SI,fm=F;
+const mk9=(sl,fm,ls,kLz)=>{
+// slide
+put(ext(poly([[0,101],[0,123],[6,131],[179,131],[186,125.5],[186,101]]),25.5,1.5,kSlide),0,0,0,sl);
+for(const s of[-1,1]){for(let i=0;i<7;i++)put(new T.Mesh(new T.BoxGeometry(1.3,19,.9),kBlack),15+i*3.9,115,s*12.3,sl);
+ for(let i=0;i<5;i++)put(new T.Mesh(new T.BoxGeometry(1.3,17,.9),kBlack),151+i*3.9,115,s*12.3,sl).rotation.z=-.5}
+put(new T.Mesh(new T.BoxGeometry(40,13,.6),kBlack),84,121,12.5,sl);put(rb(26,6,1.6,1,kSteel),92,119.5,11.6,sl);put(rb(7,2.4,1.2,.5,kDark),105,124,12.1,sl);
+put(new T.Mesh(new T.BoxGeometry(.8,16,16),kDark),-.2,114,0,sl);put(cX(1.6,1,kBlack),-.7,114,0,sl);
+put(rb(12,2,16,.6,kBlack),13,132,0,sl);
+for(const s of[-1,1]){put(rb(12,6.5,4.6,.8,kBlack),13,134.2,s*5.7,sl);put(cX(1.5,.6,kDot),6.9,134.8,s*5.7,sl)}
+put(rb(5,7.5,3.2,.8,kBlack),178,134.4,0,sl);put(cX(1.45,.5,kDot),175.3,134.6,0,sl);
+put(cX(7.6,6,kSteel),186,119.5,0,sl);put(cX(4.5,1,kBlack),188.6,119.5,0,sl);put(cX(3.1,3,kSteel),185.5,107,0,sl);put(cX(9,.6,kBlack),186.2,119.5,0,sl);
+// frame
+const xb=y=>4-(101-y)*.24,xf=y=>18.2+y*.24;
+const fr=new T.Shape();fr.moveTo(4,101);fr.lineTo(92,101);fr.lineTo(92,80);fr.quadraticCurveTo(93,66,80,66);fr.lineTo(34,66);fr.lineTo(xf(8),8);fr.lineTo(xb(8),8);fr.lineTo(1,92);fr.quadraticCurveTo(2.5,96,4,101);
+const hl=new T.Path(),hx=41,hy=71,hw=44,hh=19,hr=4;hl.moveTo(hx+hr,hy);hl.lineTo(hx+hw-hr,hy);hl.quadraticCurveTo(hx+hw,hy,hx+hw,hy+hr);hl.lineTo(hx+hw,hy+hh-hr);hl.quadraticCurveTo(hx+hw,hy+hh,hx+hw-hr,hy+hh);hl.lineTo(hx+hr,hy+hh);hl.quadraticCurveTo(hx,hy+hh,hx,hy+hh-hr);hl.lineTo(hx,hy+hr);hl.quadraticCurveTo(hx,hy,hx+hr,hy);fr.holes.push(hl);
+put(ext(fr,28,1.6,kFrame),0,0,0,fm);
+put(ext(poly([[90,88],[172,88],[172,99],[172,101],[90,101]]),24,1.2,kFrame),0,0,0,fm);
+for(const x of[116,128])put(new T.Mesh(new T.BoxGeometry(4.5,1.4,25),kBlack),x,88,0,fm);
+const sp=new T.Shape();[[xb(12)+3,12],[xf(12)-2.5,12],[xf(56)-2.5,56],[xf(84)-2.5,84],[xb(84)+3,84]].forEach((p,i)=>i?sp.lineTo(p[0],p[1]):sp.moveTo(p[0],p[1]));sp.closePath();
+for(const s of[-1,1])put(new T.Mesh(new T.ShapeGeometry(sp),kStip),0,0,s*14.1,fm);
+put(rb(14,4,22,1.5,kFrame),-1.5,100,0,fm);
+put(ext(poly([[56,91],[63,91],[66.5,82],[64.5,74],[58,73.5],[58.8,82]]),8,.8,kDark),0,0,0,fm);put(rb(2,13,4,.6,kSteel),65.4,82,0,fm);
+for(const s of[-1,1]){put(rb(23,4.4,2.2,1,kSteel),71,98.2,s*14.5,fm);put(rb(4.5,7.5,2.2,1,kSteel),85,100.4,s*14.5,fm);put(rb(9,5.5,2.6,1.2,kSteel),108,95.5,s*13.6,fm);
+ put(cZ(2.1,.8,kSteel),61,96.5,s*14.2,fm);put(cZ(2.1,.8,kSteel),88,95,s*14.2,fm);put(cZ(2.1,.8,kSteel),48,95.5,s*14.2,fm);put(cZ(3.3,2.2,kSteel),36,84,s*14.6,fm)}
+// weapon light + green laser
+put(rb(26,4,22,1,kDark),128,86.2,0,fm);put(cZ(2.2,1.2,kSteel),128,86.6,12.2,fm);
+put(ext(poly([[112,86],[182,86],[182,62],[130,62],[112,70]]),26,3,kLight),0,0,0,fm);
+put(cX(10.6,3,kSteel,48),182.5,74,0,fm);put(cX(8.6,1,kLens,48),184,74,0,fm);put(cX(5.4,.6,kDot,48),184.4,74,0,fm);
+put(rb(11,5,30,1.2,kDark),122,77,0,fm);for(const s of[-1,1])put(rb(7,4,3,1,kSteel),122,77,s*14.5,fm);
+put(rb(36,9,11,2,kLight),162,58.4,8*ls,fm);put(cX(2.4,2,kLz,24),180.6,58.4,8*ls,fm);put(cX(3.5,1,kSteel,24),179.6,58.4,8*ls,fm);put(cZ(1.1,1,kLz,16),150,58.4,13.8*ls,fm);
+};
+window.__mk9=mk9;mk9(SI,F,1,kLaser);
+pistol.add(F);
+// magazine + floorplate: kept as the exact box geometry the reload animation looks for, scaled to the new grip
+const rk=-.2356;
+const mg1=new T.Mesh(rbox(.03,.1,.05),kDark);mg1.scale.set(.733,.6,.72);mg1.position.set(0,-.0445,-.006);mg1.rotation.x=rk;pistol.add(mg1);
+const mg2=new T.Mesh(rbox(.032,.012,.054),kFrame);mg2.scale.set(.78,.375,.78);mg2.position.set(0,-.0722,-.0005);mg2.rotation.x=rk;pistol.add(mg2)}
 // Shotgun: sawn-off pump, front grip, side-saddle shells, no stock
 bx(shotgun,.06,.08,.28,0,0,-.02,mP);bx(shotgun,.004,.025,.06,.031,.01,-.01,mD);bx(shotgun,.05,.055,.06,0,.01,.12,mP);
 cy(shotgun,.016,.4,0,.025,-.36,mD);cy(shotgun,.0185,.02,0,.025,-.555,mP);cy(shotgun,.014,.3,0,-.02,-.31,mD);cy(shotgun,.02,.02,0,-.02,-.46,mD);
@@ -935,12 +981,6 @@ const rg=new T.Mesh(new T.TorusGeometry(.027,.0035,7,24,Math.PI),mEdge);rg.posit
 detailRod(rifle,[0,-.075,-.055],[0,-.108,-.055],.003,mSteel);
 detailBox(rifle,.012,.018,.035,0,.055,-.11,mEdge);
 [-1,1].forEach(q=>{detailPin(rifle,q*.031,.005,-.19,.006);detailPin(rifle,q*.031,.005,-.32,.006);detailBox(rifle,.003,.012,.055,q*.033,.019,-.36,mEdge)});
-// Pistol: magazine base, trigger guard, grip panels and small frame pins.
-detailBox(pistol,.026,.035,.12,0,-.105,-.105,mDarkRub,.06);
-detailBox(pistol,.034,.012,.075,0,-.127,-.105,mEdge,.06);
-const pgd=new T.Mesh(new T.TorusGeometry(.021,.0032,7,24,Math.PI),mEdge);pgd.position.set(0,-.025,-.085);pgd.rotation.x=Math.PI/2;pistol.add(pgd);
-detailRod(pistol,[0,-.022,-.085],[0,-.05,-.085],.0028,mSteel);
-[-1,1].forEach(q=>{detailBox(pistol,.0025,.05,.09,q*.016,-.055,-.095,mEdge,.1);detailPin(pistol,q*.019,.005,-.12,.0045);detailPin(pistol,q*.019,.005,-.045,.0045)});
 // Shotgun: add the missing shouldered silhouette and a more readable fore-end/receiver finish.
 detailBox(shotgun,.052,.09,.28,0,-.005,.245,mDarkRub,-.04);
 detailBox(shotgun,.058,.105,.035,0,-.012,.385,mRub,-.04);
@@ -1008,7 +1048,7 @@ function mkHand(par,pos,rot,k,wr,E,ts){const g=new T.Group(),m=(geo,mat,x,y,z,sx
  m(jg,gloveM,0,.011,.012,.043,.012,.05);m(jg,gloveM,0,-.011,.012,.039,.007,.042);for(let i=0;i<4;i++)m(jg,gloveM,-.0285+i*.019,.017,-.03,.011,.008,.012);m(jg,gloveM,0,0,.06,.042,.03,.034);m(jg,slM,0,.014,.032,.046,.005,.014);m(jg,gloveM,0,0,.08,.034,.024,.03);g.position.set(...pos);g.rotation.order='YXZ';g.rotation.set(...rot);
  const sk=new T.Mesh(ug,hM),sl=new T.Mesh(ug,slM);sk.visible=sl.visible=false,wv=V(...wr);
  const up=W=>{const P=W.clone().lerp(E,.3);orient(sk,W,P.clone().lerp(E,.05),.034);orient(sl,P,E,.056)};up(g.position.clone().add(wv));return{g,wv,up,b:g.position.clone()}}
-const HD=[0,1,2,3].map(i=>{const par=[rifle,pistol,shotgun,sniper][i],pst=i===1,R=mkHand(par,pst?[.026,-.06,.012]:[.034,-.085+(i?.005:0),i?.115:.125],[0,0,-Math.PI/2],.8,[0,0,.05],V(.3,-.4,.8),-1),L=pst?mkHand(par,[-.026,-.062,.02],[0,0,Math.PI/2],.85,[0,0,.05],V(-.3,-.35,.8),1):(i===2?mkHand(par,[-.034,-.1,-.335],[0,0,Math.PI/2],.8,[0,0,.05],V(-.42,-.3,.5),1):mkHand(par,[0,-.05,i?-.33:-.34],[0,-Math.PI/2,Math.PI],.8,[-.055,0,0],V(-.42,-.3,.5),-1));
+const HD=[0,1,2,3].map(i=>{const par=[rifle,pistol,shotgun,sniper][i],pst=i===1,R=mkHand(par,pst?[.026,-.04,.012]:[.034,-.085+(i?.005:0),i?.115:.125],[0,0,-Math.PI/2],.8,[0,0,.05],V(.3,-.4,.8),-1),L=pst?mkHand(par,[-.026,-.042,.02],[0,0,Math.PI/2],.85,[0,0,.05],V(-.3,-.35,.8),1):(i===2?mkHand(par,[-.034,-.1,-.335],[0,0,Math.PI/2],.8,[0,0,.05],V(-.42,-.3,.5),1):mkHand(par,[0,-.05,i?-.33:-.34],[0,-Math.PI/2,Math.PI],.8,[-.055,0,0],V(-.42,-.3,.5),-1));
  const mg=o=>par.children.filter(o=>{const p=o.geometry&&o.geometry.parameters;return p&&((p.width===.04&&p.height===.19)||(p.width===.042&&p.height===.012)||(p.width===.03&&p.height===.1&&p.depth===.05&&pst)||(p.width===.032&&p.height===.012&&p.depth===.054))});
  const mags=i>1?[]:mg();return{R,L,mags,mb:mags.map(o=>o.position.y),D:i===1?[0,-.02,0]:[0,-.09,.3]}});
 function rAnim(){const h=HD[wi],rt=RLT[wi],p=reloadT>0?1-reloadT/rt:-1;rlEvents(p);gun.rotation.z=0;sgPA.forEach(m=>m.position.z=m.userData.z0);h.L.g.position.copy(h.L.b);h.mags.forEach((o,i)=>{o.position.y=h.mb[i];o.visible=true});
@@ -1432,15 +1472,9 @@ function compBuild(){
  const gun=new T.Group();gun.position.set(.03,.16,.3);trunk.add(gun);
  const mSlide=new T.MeshPhongMaterial({color:0x2b3035,shininess:75,specular:0x6a6e72}),mFrm=new T.MeshPhongMaterial({color:0x121417,shininess:22,specular:0x2a2a2a}),mFLs=new T.MeshBasicMaterial({color:0xfffbe6}),mLzE=new T.MeshBasicMaterial({color:0xff3a2a});
  const gb=(w,h,d,x,y,z,m,rx)=>bx(gun,w,h,d,x,y,z,m,rx||0),cz=(r,l,x,y,z,m)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,l,16),m);o.rotation.x=Math.PI/2;o.position.set(x,y,z);gun.add(o);return o};
- gb(.03,.036,.19,0,.05,.02,mSlide);[-.048,-.06,-.072].forEach(z=>gb(.032,.024,.004,0,.052,z,mFrm));gb(.031,.012,.04,0,.062,.034,mFrm);
- gb(.028,.03,.18,0,.017,.03,mFrm);gb(.03,.105,.046,0,-.045,-.05,mFrm,.2);gb(.032,.014,.052,0,-.1,-.077,mSlide,.2);
- gb(.008,.026,.05,0,-.008,.014,mFrm);gb(.006,.02,.006,0,.0,.0,mS);
- cz(.0075,.022,0,.05,.123,mS);gb(.004,.009,.006,0,.072,.1,mS);gb(.016,.008,.006,0,.072,-.062,mS);
- // weapon light under the rail + laser module beside it
- cz(.0135,.055,0,-.012,.085,mD);cz(.0148,.01,0,-.012,.109,mD);cz(.0125,.005,0,-.012,.1155,mFLs);
- gb(.013,.018,.036,.0215,.016,.095,mD);cz(.0035,.004,.0215,.016,.1135,mLzE);
+ {const g9=new T.Group();g9.scale.setScalar(.001);g9.rotation.y=-Math.PI/2;g9.position.set(0,-.0745,-.075);gun.add(g9);window.__mk9(g9,g9,-1,mLzE)}
  const flash=new T.Mesh(new T.ConeGeometry(.04,.16,8),new T.MeshBasicMaterial({color:0xffc060,transparent:true,opacity:.9,depthWrite:false}));flash.rotation.x=Math.PI/2;flash.position.set(0,.05,.21);flash.visible=false;gun.add(flash);
- const LENS=V(0,-.012,.118),LASER=V(.0215,.016,.1155),MUZ=V(0,.05,.14);
+ const LENS=V(0,-.0005,.112),LASER=V(.008,-.0161,.1056),MUZ=V(0,.045,.124);
  // visible flashlight cone (additive, fades with distance) and laser beam + dot
  const aGrad=mkC(4,64,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#000');g.addColorStop(.4,'#2a2a2a');g.addColorStop(1,'#cfcfcf');x.fillStyle=g;x.fillRect(0,0,w,h)});
  const cg=new T.CylinderGeometry(1.7,.02,7.5,20,1,true);cg.rotateX(Math.PI/2);cg.translate(0,0,3.75);
@@ -1452,7 +1486,7 @@ function compBuild(){
  const a=.27,b=.25,arms=[];
  [-1,1].forEach(s=>{const S=V(s*.165,.41,0);
   const up=new T.Group();up.position.copy(S);trunk.add(up);M(up,CPG.ua,skin,0,-a/2,0);const fo=new T.Group();fo.position.y=-a;up.add(fo);
-  arms.push({s,up,fo,S,a,b,loc:s>0?V(.004,-.03,-.035):V(-.013,-.052,-.004),pole:V(s*.75,-1,-.25)});
+  arms.push({s,up,fo,S,a,b,loc:s>0?V(.004,-.03,-.05):V(-.013,-.052,-.019),pole:V(s*.75,-1,-.25)});
   M(fo,CPG.fa,skin,0,-b/2,0);M(fo,CPG.sp,skin,0,-b-.01,0,.036,.04,.042);if(s<0)M(fo,CPG.cyl,blk,0,-b+.045,0,.033,.03,.033);
   {const Z=window.__rl;
    // fingers + thumb + nails
@@ -2177,9 +2211,10 @@ function normPad(g){if(!g||g.mapping==='standard'||!PS_RE.test(g.id))return g;
  const b=[1,2,0,3,4,5,6,7,8,9,10,11].map(mk);b.push(F([0,1,7].includes(hv)),F([3,4,5].includes(hv)),F([5,6,7].includes(hv)),F([1,2,3].includes(hv)),mk(12),mk(13));
  return{axes:[a[0]||0,a[1]||0,a[2]||0,a[5]||0],buttons:b,vibrationActuator:g.vibrationActuator,mapping:g.mapping,id:g.id,index:g.index}}
 // Ignore ghost devices (DS4 motion sensors / touchpad exposed as extra "gamepads").
-const padOk=g=>!!g&&g.connected&&!GHOST_RE.test(g.id)&&g.axes.length>=2&&g.buttons.length>=4;
+const isGhost=g=>GHOST_RE.test(g.id)&&(g.mapping!=='standard'||g.buttons.length<10||g.axes.length<4);
+const padOk=g=>!!g&&g.connected&&!isGhost(g)&&g.axes.length>=2&&g.buttons.length>=4;
 let padIdx=-1;
-function padAct(g){const n=normPad(g);if(n.buttons.some(b=>b&&b.pressed))return true;return(g.mapping==='standard'||n!==g)&&n.axes.slice(0,4).some(v=>Math.abs(v)>.6)}
+function padAct(g){const n=normPad(g);if(n.buttons.some(b=>b&&(b.pressed||(Number(b.value)||0)>.45)))return true;return(g.mapping==='standard'||n!==g)&&n.axes.slice(0,4).some(v=>Math.abs(v)>.6)}
 // With several pads (DS4 + virtual pad, etc.) follow whichever one is actually being used.
 const getPad=()=>{let L;try{L=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(padOk)}catch(e){return}
  if(!L.length)return;if(L.length===1)return L[0];const hot=L.find(padAct);if(hot)padIdx=hot.index;
@@ -2194,10 +2229,10 @@ function padRum(d,s,w,force){const gp=getPad(),a=gp&&gp.vibrationActuator;if(!a|
 addEventListener('gamepadconnected',e=>{const g=e.gamepad;if(!padOk(g))return;
  toast('Controller connected'+(g.mapping==='standard'?'':PS_RE.test(g.id)?' (PS4 remap)':' (non-standard layout)'));
  try{console.log('[pad]',g.id,'| mapping:',g.mapping||'none','| axes:',g.axes.length,'| buttons:',g.buttons.length)}catch(_){}});
-addEventListener('gamepaddisconnected',e=>{const g=e.gamepad;if(g&&GHOST_RE.test(g.id))return;if(!getPad())padRelease();toast('Controller disconnected')});
+addEventListener('gamepaddisconnected',e=>{const g=e.gamepad;if(g&&isGhost(g))return;if(!getPad())padRelease();toast('Controller disconnected')});
 addEventListener('pointerdown',()=>{document.body.classList.remove('pad');padOn=false},true);
 function padPoll(dt){const gp=normPad(getPad());if(!gp){if(prevB.length)padRelease();return}
- const B=i=>gp.buttons[i]&&gp.buttons[i].pressed,E=i=>B(i)&&!prevB[i];padUI(gp);if(CS.on){if(E(0)||E(1)||E(9))csEnd(1);prevB=gp.buttons.map(b=>b.pressed);return}
+ const B=i=>{const b=gp.buttons[i];return !!b&&(!!b.pressed||(Number(b.value)||0)>.45)},E=i=>B(i)&&!prevB[i];padUI(gp);if(CS.on){if(E(0)||E(1)||E(9))csEnd(1);prevB=gp.buttons.map(b=>!!b.pressed||(Number(b.value)||0)>.45);return}
  const lx=dzn(gp.axes[0]),ly=dzn(gp.axes[1]),rx=dzn(gp.axes[2]),ry=dzn(gp.axes[3]);
  if((lx||ly||rx||ry||gp.buttons.some(b=>b.pressed))&&!padOn){padOn=true;document.body.classList.add('pad')}if(demoOn)ttlStart();
  if($('start')&&$('start').style.display!=='none'){if(stOpen){if(E(0))toggleInfo();if(E(1)||E(9))openSet(false)}else if(E(0)||E(9))$('go').click()}
@@ -2217,7 +2252,7 @@ function padPoll(dt){const gp=normPad(getPad());if(!gp){if(prevB.length)padRelea
    const tv=i=>{const b=gp.buttons[i];return b?Math.max(b.value||0,b.pressed?1:0):0},r2=tv(7)>.35,l2=tv(6)>.35;
    if(r2!==pr2)fireHeld=r2;if(l2!==pl2){ads=l2&&(reloadT<=0||wi!==1);$('aim').classList.toggle('on',ads)}pr2=r2;pl2=l2;
    if(E(0))jumpReq=true;if(E(11))startMelee();if(E(2))reload();if(E(3))useAdr();if(E(1)&&sprint&&(jx||jy)&&!ads&&!gn.on){slideReq=.2;o1Slid=1}if(o1Slid){if(!B(1)){o1Slid=0;rdH=0;rdDone=0}}else if(!(rdReady||gn.rdy)){if(E(1))heal()}else if(B(1)){rdH+=dt;if(!rdDone&&rdH>.9){rdDone=1;useRadio()}}else{if(rdH>0&&rdH<=.35&&!rdDone)heal();rdH=0;rdDone=0}if(E(10)){if(ads||MNT.on)toggleMount();else if(!jx&&!jy&&!sprint)crReq=true;else{if(crouch&&slideT<=0)crouch=false;sprint=!sprint}}l1Step(B(4),dt);if(E(5))throwNade();if(E(14)){if(!(window.magDpadL&&window.magDpadL())){if(wi===1)flashTog();else fireMode()}}if(E(15)&&window.atvTog)window.atvTog();if(E(13))swap()}}
- prevB=gp.buttons.map(b=>b.pressed)}
+ prevB=gp.buttons.map(b=>!!b.pressed||(Number(b.value)||0)>.45)}
 function padFx(){if(!running||paused||demoOn)return;if(hurtT>.4)padRum(200,.9,.5)}
 // ---------- Explosions, veins, slow motion ----------
 const fxl=[],fxM=[0xff7a1a,0xffc040,0xff4a10].map(c=>new T.MeshBasicMaterial({color:c})),scM=new T.MeshBasicMaterial({color:0x0c0c0c,transparent:true,opacity:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),sphG=new T.SphereGeometry(1,12,8),ringG=new T.RingGeometry(.8,1,40);
@@ -2645,7 +2680,7 @@ const GL=(()=>{
   if(PERF.slow>1200&&PERF.cool<=0){PERF.slow=0;PERF.cool=2500;
    if(PERF.target===60){PERF.target=30;PERF.ema=33}else if(!PERF.noSh){PERF.noSh=1;cam.traverse(o=>{if(o.isSpotLight)o.castShadow=false});renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{m.needsUpdate=true})});try{toast('Shadows off for smoother play')}catch(e){}}}
   else if(PERF.fast>6000&&PERF.cool<=0&&PERF.rs<1&&PERF.target===60){PERF.fast=0;PERF.cool=2500;PERF.rs=Math.min(1,PERF.rs+.08);resize()}}
- padPoll(dt);if(CS.on){try{csStep(dt)}catch(err){console.error(err);csEnd(1)}}else if(running&&!paused){if(demoOn){try{demoStep(dt);update(dt);hurtT=0;$('dind').textContent=''}catch(e){demoOn=false;running=false}}else update(dt)}padFx();
+ try{padPoll(dt)}catch(e){console.error('[pad]',e)}if(CS.on){try{csStep(dt)}catch(err){console.error(err);csEnd(1)}}else if(running&&!paused){if(demoOn){try{demoStep(dt);update(dt);hurtT=0;$('dind').textContent=''}catch(e){demoOn=false;running=false}}else update(dt)}padFx();
  try{GL.step()}catch(e){}try{LOC.step()}catch(e){}
  PERF.ha+=dt;if(PERF.ha>=.033||PERF.target<=30){hud(PERF.ha);PERF.ha=0}
  renderer.setRenderTarget(null);renderer.render(scene,cam)})();
